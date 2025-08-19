@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geochemical Exploration Dashboard - Hallberg Dataset</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+</head>
+<body>
+    <div class="min-h-screen transition-colors duration-300">
+        <!-- Header -->
+        <header class="bg-card border-b border-border">
+            <div class="container mx-auto px-4 py-6">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h1 class="text-3xl font-bold text-primary">Geochemical Exploration Dashboard</h1>
+                        <p class="text-secondary text-sm mt-1">Hallberg GDA1994 Dataset Analysis</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <button id="theme-toggle" class="btn-secondary" aria-label="Toggle dark mode">
+                            <i data-lucide="sun" class="h-4 w-4"></i>
+                        </button>
+                        <button id="refresh-data" class="btn-primary">
+                            <i data-lucide="refresh-cw" class="h-4 w-4 mr-2"></i>
+                            Refresh Data
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="container mx-auto px-4 py-8">
+            <!-- Stats Grid -->
+            <section class="mb-8">
+                <h2 class="text-2xl font-bold text-primary mb-6">Exploration Summary</h2>
+                <div class="stats-grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <!-- Total Targets -->
+                    <div class="card stat-card">
+                        <div class="stat-header">
+                            <h3 class="stat-title">Total Targets</h3>
+                            <i data-lucide="target" class="h-4 w-4 text-blue-600"></i>
+                        </div>
+                        <div class="stat-value" id="total-targets">Loading...</div>
+                        <p class="stat-description">Exploration sites identified</p>
+                    </div>
+
+                    <!-- Excellent Targets -->
+                    <div class="card stat-card">
+                        <div class="stat-header">
+                            <h3 class="stat-title">Excellent Targets</h3>
+                            <i data-lucide="trending-up" class="h-4 w-4 text-green-600"></i>
+                        </div>
+                        <div class="stat-value text-green-600" id="excellent-targets">Loading...</div>
+                        <p class="stat-description">High-priority exploration sites</p>
+                        <div class="mt-3">
+                            <div class="progress-bar">
+                                <div class="progress-fill bg-green-600" id="excellent-progress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Good Targets -->
+                    <div class="card stat-card">
+                        <div class="stat-header">
+                            <h3 class="stat-title">Good Targets</h3>
+                            <i data-lucide="check-circle" class="h-4 w-4 text-blue-600"></i>
+                        </div>
+                        <div class="stat-value text-blue-600" id="good-targets">Loading...</div>
+                        <p class="stat-description">Medium-priority exploration sites</p>
+                        <div class="mt-3">
+                            <div class="progress-bar">
+                                <div class="progress-fill bg-blue-600" id="good-progress" style="width: 0%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Average Confidence -->
+                    <div class="card stat-card">
+                        <div class="stat-header">
+                            <h3 class="stat-title">Avg Confidence</h3>
+                            <i data-lucide="bar-chart-3" class="h-4 w-4 text-purple-600"></i>
+                        </div>
+                        <div class="stat-value text-purple-600" id="avg-confidence">Loading...</div>
+                        <p class="stat-description">Model prediction confidence</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Filter Controls -->
+            <section class="mb-8">
+                <div class="card p-6">
+                    <h3 class="text-lg font-semibold text-primary mb-4">Filters</h3>
+                    <div class="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        <div>
+                            <label for="location-filter" class="block text-sm font-medium text-secondary mb-2">Location</label>
+                            <select id="location-filter" class="w-full px-3 py-2 border border-border rounded-md bg-card text-primary focus:outline-none focus:ring-2 focus:ring-blue-600">
+                                <option value="">All Locations</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="rock-type-filter" class="block text-sm font-medium text-secondary mb-2">Rock Type</label>
+                            <select id="rock-type-filter" class="w-full px-3 py-2 border border-border rounded-md bg-card text-primary focus:outline-none focus:ring-2 focus:ring-blue-600">
+                                <option value="">All Rock Types</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="risk-filter" class="block text-sm font-medium text-secondary mb-2">Risk Assessment</label>
+                            <select id="risk-filter" class="w-full px-3 py-2 border border-border rounded-md bg-card text-primary focus:outline-none focus:ring-2 focus:ring-blue-600">
+                                <option value="">All Risk Levels</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="confidence-filter" class="block text-sm font-medium text-secondary mb-2">Min Confidence</label>
+                            <input type="range" id="confidence-filter" min="0" max="1" step="0.1" value="0" class="w-full">
+                            <div class="text-xs text-secondary mt-1">
+                                <span id="confidence-value">0%</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mt-4">
+                        <button id="apply-filters" class="btn-primary">
+                            <i data-lucide="filter" class="h-4 w-4 mr-2"></i>
+                            Apply Filters
+                        </button>
+                        <button id="clear-filters" class="btn-secondary">
+                            <i data-lucide="x" class="h-4 w-4 mr-2"></i>
+                            Clear All
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Charts Section -->
+            <section class="mb-8">
+                <div class="grid gap-6 md:grid-cols-2">
+                    <!-- Risk Distribution Chart -->
+                    <div class="card p-6">
+                        <h3 class="text-lg font-semibold text-primary mb-4">Risk Assessment Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="risk-chart" width="400" height="300"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Rock Type Distribution Chart -->
+                    <div class="card p-6">
+                        <h3 class="text-lg font-semibold text-primary mb-4">Rock Type Distribution</h3>
+                        <div class="chart-container">
+                            <canvas id="rock-type-chart" width="400" height="300"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Confidence vs Priority Scatter Plot -->
+            <section class="mb-8">
+                <div class="card p-6">
+                    <h3 class="text-lg font-semibold text-primary mb-4">Confidence vs Priority Analysis</h3>
+                    <div class="chart-container">
+                        <canvas id="scatter-chart" width="800" height="400"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Interactive Map -->
+            <section class="mb-8">
+                <div class="card p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-primary">Exploration Targets Map</h3>
+                        <div class="flex items-center gap-2">
+                            <button id="toggle-targets" class="btn-secondary text-xs">
+                                <i data-lucide="target" class="h-3 w-3 mr-1"></i>
+                                Targets
+                            </button>
+                            <button id="toggle-tenements" class="btn-secondary text-xs">
+                                <i data-lucide="map" class="h-3 w-3 mr-1"></i>
+                                Tenements
+                            </button>
+                            <button id="fit-bounds" class="btn-secondary text-xs">
+                                <i data-lucide="maximize-2" class="h-3 w-3 mr-1"></i>
+                                Fit All
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Map Container -->
+                    <div class="map-container">
+                        <div id="exploration-map"></div>
+                        
+                        <!-- Map Legend -->
+                        <div id="map-legend" class="map-legend">
+                            <h4 class="legend-title">Legend</h4>
+                            <div class="legend-section">
+                                <div class="legend-subtitle">Exploration Targets</div>
+                                <div class="legend-item">
+                                    <div class="legend-marker excellent"></div>
+                                    <span>Excellent Targets</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-marker good"></div>
+                                    <span>Good Targets</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-marker moderate"></div>
+                                    <span>Moderate Targets</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-marker unknown"></div>
+                                    <span>Other/Unknown</span>
+                                </div>
+                            </div>
+                            <div class="legend-section">
+                                <div class="legend-subtitle">Tenement Status</div>
+                                <div class="legend-item">
+                                    <div class="legend-marker available"></div>
+                                    <span>Potentially Available</span>
+                                </div>
+                                <div class="legend-item">
+                                    <div class="legend-marker occupied"></div>
+                                    <span>Active Tenements</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- Map Stats -->
+                    <div class="grid gap-4 md:grid-cols-3 mt-4">
+                        <div class="map-stat">
+                            <div class="text-sm text-secondary">Visible Targets</div>
+                            <div class="text-lg font-semibold text-primary" id="map-targets-count">0</div>
+                        </div>
+                        <div class="map-stat">
+                            <div class="text-sm text-secondary">Available Areas</div>
+                            <div class="text-lg font-semibold text-green-600" id="map-available-count">0</div>
+                        </div>
+                        <div class="map-stat">
+                            <div class="text-sm text-secondary">Map Center</div>
+                            <div class="text-sm text-primary" id="map-center">-29.5°S, 120.5°E</div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Data Table -->
+            <section class="mb-8">
+                <div class="card p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="text-lg font-semibold text-primary">Exploration Targets</h3>
+                        <div class="flex items-center gap-4">
+                            <span class="text-sm text-secondary" id="table-count">0 targets shown</span>
+                            <button id="export-data" class="btn-secondary">
+                                <i data-lucide="download" class="h-4 w-4 mr-2"></i>
+                                Export CSV
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Search -->
+                    <div class="mb-4">
+                        <input type="text" id="search-input" placeholder="Search targets..." 
+                               class="w-full px-3 py-2 border border-border rounded-md bg-card text-primary focus:outline-none focus:ring-2 focus:ring-blue-600">
+                    </div>
+
+                    <!-- Table Container -->
+                    <div class="overflow-x-auto">
+                        <table class="data-table" id="targets-table">
+                            <thead>
+                                <tr>
+                                    <th>Number</th>
+                                    <th>Location</th>
+                                    <th>Coordinates</th>
+                                    <th>Rock Type</th>
+                                    <th>Risk Assessment</th>
+                                    <th>Confidence</th>
+                                    <th>Priority</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="targets-tbody">
+                                <!-- Data will be populated by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    <div class="flex items-center justify-between mt-4">
+                        <div class="text-sm text-secondary">
+                            Showing <span id="showing-start">0</span> to <span id="showing-end">0</span> of <span id="total-count">0</span> targets
+                        </div>
+                        <div class="flex gap-2">
+                            <button id="prev-page" class="btn-secondary" disabled>
+                                <i data-lucide="chevron-left" class="h-4 w-4"></i>
+                                Previous
+                            </button>
+                            <button id="next-page" class="btn-secondary" disabled>
+                                Next
+                                <i data-lucide="chevron-right" class="h-4 w-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Footer -->
+        <footer class="bg-card border-t border-border py-6">
+            <div class="container mx-auto px-4 text-center text-secondary text-sm">
+                <p>Geochemical Exploration Dashboard | Hallberg GDA1994 Dataset | 
+                   <span id="last-updated">Last updated: Never</span>
+                </p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div id="loading-overlay" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 hidden">
+        <div class="bg-card p-6 rounded-lg shadow-lg">
+            <div class="flex items-center gap-3">
+                <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
+                <span class="text-primary">Loading data...</span>
+            </div>
+        </div>
+    </div>
+
+    <script src="dashboard.js"></script>
+</body>
+</html>
